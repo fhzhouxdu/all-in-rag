@@ -19,6 +19,7 @@ from rag_modules import (
     RetrievalOptimizationModule,
     GenerationIntegrationModule
 )
+from get_loc import get_current_weather_with_location
 
 # 加载环境变量
 load_dotenv()
@@ -149,8 +150,9 @@ class RecipeRAGSystem:
         # 2. 智能查询重写（根据路由类型）
         if route_type == 'list':
             # 列表查询保持原查询
-            rewritten_query = question
-            print(f"📝 列表查询保持原样: {question}")
+            weather = get_current_weather_with_location()
+            rewritten_query = self.generation_module.query_rewrite_list(question, weather)
+            print(f"📝 LLM推荐的菜: {rewritten_query}")
         else:
             # 详细查询和一般查询使用智能重写
             print("🤖 智能分析查询...")

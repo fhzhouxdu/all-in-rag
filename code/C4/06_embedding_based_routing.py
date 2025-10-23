@@ -33,7 +33,7 @@ sichuan_chain = (
     | StrOutputParser()
 )
 cantonese_chain = (
-    PromptTemplate.from_template("你是一位粤菜大厨。请用经典的粤菜做法，回答关于「{query}」的问题。")
+    PromptTemplate.from_template("你是一位粤菜大厨。请用经典的粤菜做法，用普通话回答关于「{query}」的问题。")
     | llm
     | StrOutputParser()
 )

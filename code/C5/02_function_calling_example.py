@@ -1,5 +1,6 @@
 from openai import OpenAI
 import os
+from request_weather import get_weather_by_city_name
 
 # 初始化 OpenAI 客户端
 client = OpenAI(
@@ -55,7 +56,14 @@ if message.tool_calls:
     messages.append(message)
 
     # 模拟执行工具
-    tool_output = "24℃，晴朗"
+    # tool_output = "24℃，晴朗"
+    tool_output = get_weather_by_city_name("杭州")
+    if tool_output:
+        # ✅ 转成字符串！
+        tool_output = f"{tool_output['city']} 当前天气：{tool_output['text']}，气温 {tool_output['temp']}°C，体感 {tool_output['feels_like']}°C。"
+    else:
+        tool_output = "抱歉，未能获取天气信息。"
+
     print(f"--- 执行工具并返回结果 ---")
     print(f"工具执行结果: {tool_output}\n")
 

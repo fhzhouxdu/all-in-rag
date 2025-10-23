@@ -89,7 +89,7 @@ retriever = SelfQueryRetriever.from_llm(
 
 # 5. 执行查询示例
 queries = [
-    "时间最短的视频",
+    "时长最短的视频",
     "时长大于600秒的视频"
 ]
 

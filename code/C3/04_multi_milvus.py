@@ -31,6 +31,12 @@ class Encoder:
         with torch.no_grad():
             query_emb = self.model.encode(image=image_path)
         return query_emb.tolist()[0]
+    
+    def encode_text(self, text: str) -> list[float]:
+        """仅对文本进行编码，不使用图像。"""
+        with torch.no_grad():
+            text_emb = self.model.encode(text=text)  # 只传 text
+        return text_emb.tolist()[0]
 
 def visualize_results(query_image_path: str, retrieved_images: list, img_height: int = 300, img_width: int = 300, row_count: int = 3) -> np.ndarray:
     """从检索到的图像列表创建一个全景图用于可视化。"""
@@ -126,14 +132,15 @@ print("已加载 Collection 到内存中。")
 # 7. 执行多模态检索
 print(f"\n--> 正在 '{COLLECTION_NAME}' 中执行检索")
 query_image_path = os.path.join(DATA_DIR, "dragon", "query.png")
-query_text = "一条龙"
-query_vector = encoder.encode_query(image_path=query_image_path, text=query_text)
+query_text = "dragon flying in the sky"
+# query_vector = encoder.encode_query(image_path=query_image_path, text=query_text)
+query_vector = encoder.encode_text(text=query_text)  # 仅使用文本进行检索
 
 search_results = milvus_client.search(
     collection_name=COLLECTION_NAME,
     data=[query_vector],
     output_fields=["image_path"],
-    limit=5,
+    limit=6,
     search_params={"metric_type": "COSINE", "params": {"ef": 128}}
 )[0]
 

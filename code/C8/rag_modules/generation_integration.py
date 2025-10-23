@@ -137,6 +137,60 @@ class GenerationIntegrationModule:
 
         response = chain.invoke(query)
         return response
+
+    def query_rewrite_list(self, query: str, weather: dict) -> str:
+        """
+        列表查询重写 - 根据天气和位置信息，生成仅包含菜品名称的推荐列表
+        要求：只输出菜品，不要任何其他文字、标点、序号或说明
+        """
+        prompt = PromptTemplate(
+            template="""你是一个智能菜品推荐助手。请根据以下天气和位置信息，推荐适合的菜品。
+
+    当前位置信息：
+    - 城市: {location}
+    - 天气: {weather}
+    - 温度: {temperature}°C
+    - 风速: {windspeed}km/h
+
+    用户原始查询: {query}
+
+    请严格遵守以下规则：
+    1. 只输出菜品名称，每行一个，不要任何序号（如 1. 2.）、项目符号或标点
+    2. 不要输出任何解释、理由、问候语、前缀（如“推荐：”）或后缀
+    3. 菜品应符合当前天气、温度和当地饮食习惯
+    4. 输出 3 到 5 道菜即可
+
+    示例输出（正确）：
+    宫保鸡丁
+    麻婆豆腐
+    鱼香肉丝
+
+    错误示例（不要这样输出）：
+    - 推荐以下菜品：宫保鸡丁、麻婆豆腐。
+    - 1. 宫保鸡丁
+    - 因为天气热，建议吃清淡的菜。
+
+    现在请输出：""",
+            input_variables=["query", "location", "weather", "temperature", "windspeed"]
+        )
+
+        inputs = {
+            "query": query,
+            "location": weather.get("location", "未知地点"),
+            "weather": weather.get("weather", "未知天气"),
+            "temperature": weather.get("temperature", "未知温度"),
+            "windspeed": weather.get("windspeed", "未知风速")
+        }
+
+        chain = prompt | self.llm | StrOutputParser()
+        response = chain.invoke(inputs).strip()
+
+        if response != query:
+            logger.info(f"查询已重写: '{query}' → 菜品列表生成")
+        else:
+            logger.info(f"查询无需重写: '{query}'")
+
+        return response
     
     def query_rewrite(self, query: str) -> str:
         """

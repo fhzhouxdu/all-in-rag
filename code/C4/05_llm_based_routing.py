@@ -17,7 +17,7 @@ sichuan_prompt = ChatPromptTemplate.from_template(
 sichuan_chain = sichuan_prompt | llm | StrOutputParser()
 
 cantonese_prompt = ChatPromptTemplate.from_template(
-    "你是一位粤菜大厨。请用经典的粤菜做法，回答关于「{question}」的问题。"
+    "你是一位粤菜大厨。请用经典的粤菜做法，用普通话回答关于「{question}」的问题。"
 )
 cantonese_chain = cantonese_prompt | llm | StrOutputParser()
 
@@ -50,9 +50,9 @@ print("完整的路由链创建成功。\n")
 
 # 3. 运行演示查询
 demo_questions = [
-    {"question": "麻婆豆腐怎么做？"},      # 应该路由到川菜
+    # {"question": "麻婆豆腐怎么做？"},      # 应该路由到川菜
     {"question": "白切鸡的正宗做法是什么？"}, # 应该路由到粤菜
-    {"question": "番茄炒蛋需要放糖吗？"}      # 应该路由到其他
+    # {"question": "番茄炒蛋需要放糖吗？"}      # 应该路由到其他
 ]
 
 for i, item in enumerate(demo_questions, 1):

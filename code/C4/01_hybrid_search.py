@@ -3,12 +3,20 @@ import os
 import numpy as np
 from pymilvus import connections, MilvusClient, FieldSchema, CollectionSchema, DataType, Collection, AnnSearchRequest, RRFRanker
 from pymilvus.model.hybrid import BGEM3EmbeddingFunction
+from visual_bge.visual_bge.modeling import Visualized_BGE
+
+os.environ["HF_HOME"] = "/tmp/huggingface"
+os.environ["TRANSFORMERS_CACHE"] = "/tmp/huggingface"
+os.environ["SENTENCE_TRANSFORMERS_HOME"] = "/tmp/sentence_transformers"
+os.environ["TORCH_HOME"] = "/tmp/torch"
 
 # 1. 初始化设置
 COLLECTION_NAME = "dragon_hybrid_demo"
 MILVUS_URI = "http://localhost:19530"  # 服务器模式
 DATA_PATH = "../../data/C4/metadata/dragon.json"  # 相对路径
 BATCH_SIZE = 50
+MODEL_NAME = "BAAI/bge-base-en-v1.5"
+MODEL_PATH = "../../models/bge/Visualized_base_en_v1.5.pth"
 
 # 2. 连接 Milvus 并初始化嵌入模型
 print(f"--> 正在连接到 Milvus: {MILVUS_URI}")
@@ -17,6 +25,12 @@ connections.connect(uri=MILVUS_URI)
 print("--> 正在初始化 BGE-M3 嵌入模型...")
 ef = BGEM3EmbeddingFunction(use_fp16=False, device="cpu")
 print(f"--> 嵌入模型初始化完成。密集向量维度: {ef.dim['dense']}")
+
+# 初始化可视化模型（用于图像编码）
+visual_model = Visualized_BGE(model_name_bge=MODEL_NAME, model_weight=MODEL_PATH)
+visual_model.eval()
+query_img = visual_model.encode(image="/workspaces/all-in-rag/data/C3/dragon/query.png").tolist()[0]
+query_img_dim = len(query_img)
 
 # 3. 创建 Collection
 milvus_client = MilvusClient(uri=MILVUS_URI)
@@ -34,7 +48,8 @@ fields = [
     FieldSchema(name="location", dtype=DataType.VARCHAR, max_length=128),
     FieldSchema(name="environment", dtype=DataType.VARCHAR, max_length=64),
     FieldSchema(name="sparse_vector", dtype=DataType.SPARSE_FLOAT_VECTOR),
-    FieldSchema(name="dense_vector", dtype=DataType.FLOAT_VECTOR, dim=ef.dim["dense"])
+    FieldSchema(name="dense_vector", dtype=DataType.FLOAT_VECTOR, dim=ef.dim["dense"]),
+    FieldSchema(name="image_vector", dtype=DataType.FLOAT_VECTOR, dim=query_img_dim),
 ]
 
 # 如果集合不存在，则创建它及索引
@@ -55,6 +70,11 @@ if not milvus_client.has_collection(COLLECTION_NAME):
     collection.create_index("dense_vector", dense_index)
     print("密集向量索引创建成功。")
 
+    # 图像向量索引
+    image_index = {"index_type": "HNSW", "metric_type": "COSINE", "params": {"M": 16, "efConstruction": 256}}
+    collection.create_index("image_vector", image_index)
+    print("图像向量索引创建成功。")
+
 collection = Collection(COLLECTION_NAME)
 
 # 5. 加载数据并插入
@@ -69,7 +89,11 @@ if collection.is_empty:
         dataset = json.load(f)
 
     docs, metadata = [], []
+    image_vectors = []
     for item in dataset:
+        img_path = item.get('path', '')
+        img_vector = visual_model.encode(image=img_path).tolist()[0]
+        image_vectors.append(img_vector)
         parts = [
             item.get('title', ''),
             item.get('description', ''),
@@ -111,7 +135,8 @@ if collection.is_empty:
         locations,
         environments,
         sparse_vectors,
-        dense_vectors
+        dense_vectors,
+        image_vectors
     ])
     
     collection.flush()
@@ -156,7 +181,7 @@ dense_results = collection.search(
     anns_field="dense_vector",
     param=search_params,
     limit=top_k,
-    expr=search_filter,
+    # expr=search_filter,
     output_fields=["title", "path", "description", "category", "location", "environment"]
 )[0]
 
@@ -171,7 +196,7 @@ sparse_results = collection.search(
     anns_field="sparse_vector",
     param=search_params,
     limit=top_k,
-    expr=search_filter,
+    # expr=search_filter,
     output_fields=["title", "path", "description", "category", "location", "environment"]
 )[0]
 
